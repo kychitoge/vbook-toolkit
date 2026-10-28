@@ -27,22 +27,22 @@ export const ROUTES_META: Record<string, RouteMeta> = {
   '/': {
     title: 'vBook Toolkit — Bộ công cụ tiện ích cộng đồng vBook',
     description:
-      'Tổng hợp các công cụ, tiện ích dành cho người dùng và cộng đồng dịch giả vBook: Nâng cấp Premium, Tên nhiều màu, Tải app APK/IPA, Rule Tester, Get Names, Thử Font.',
+      'Tổng hợp các công cụ, tiện ích dành cho người dùng và cộng đồng dịch giả vBook: Nâng cấp Premium, Tải ứng dụng chính thức, Rule Tester, Get Names, Thử Font.',
     keywords:
-      'vbook, vbook toolkit, vbook app, quicktranslate, vbook rule tester, name color, download vbook apk ipa, get name wikidich sangtacviet, donate vbook',
+      'vbook, vbook toolkit, vbook app, quicktranslate, vbook rule tester, download vbook, google play vbook, get name wikidich sangtacviet, premium vbook',
     ogTitle: 'vBook Toolkit | Công cụ cho cộng đồng vBook',
     ogDescription:
-      'Nâng cấp Premium, tải ứng dụng, đổi màu tên, kiểm thử quy tắc và nhiều tiện ích khác dành cho người dùng và dịch giả vBook.',
+      'Nâng cấp Premium, tải ứng dụng chính thức, kiểm thử quy tắc và nhiều tiện ích khác dành cho người dùng và dịch giả vBook.',
     ogImage: DEFAULT_OG_IMAGE,
   },
   '/download': {
     title: 'Download | vBook Toolkit',
     description: 'Tải vBook mới nhất cho Android, iOS, Windows, macOS và Linux.',
     keywords:
-      'tai vbook, download vbook apk, vbook beta, vbook ipa, vbook ios testflight, vbook desktop, vbook windows msi, vbook macos dmg, vbook linux deb rpm, vbook app',
+      'tai vbook, download vbook, google play vbook, vbook app store, vbook desktop, vbook windows msi, vbook macos dmg, vbook linux deb rpm, vbook app',
     ogTitle: 'Tải ứng dụng vBook | vBook Toolkit',
     ogDescription:
-      'Tải vBook mới nhất cho Android, iOS, Windows, macOS và Linux. Đọc truyện miễn phí, riêng tư và mượt mà.',
+      'Tải vBook mới nhất từ Google Play, App Store và các bản máy tính. Đọc truyện miễn phí, riêng tư và mượt mà.',
     ogImage: DOWNLOAD_OG_IMAGE,
     ogImageWidth: 1200,
     ogImageHeight: 630,
@@ -51,22 +51,12 @@ export const ROUTES_META: Record<string, RouteMeta> = {
   '/premium': {
     title: 'Premium | vBook Toolkit',
     description:
-      'Ủng hộ kinh phí duy trì máy chủ cho vBook và kích hoạt tài khoản Premium vĩnh viễn.',
+      'Hướng dẫn nâng cấp Premium và kích hoạt đặc quyền vĩnh viễn trên ứng dụng vBook.',
     keywords:
-      'nang cap vbook premium, donate vbook, premium vbook, vbook vip, mua premium vbook',
+      'nang cap vbook premium, premium vbook, vbook vip, mua premium vbook, vbook in app purchase',
     ogTitle: 'Nâng cấp Premium | vBook Toolkit',
     ogDescription:
-      'Ủng hộ kinh phí duy trì máy chủ để kích hoạt Premium vĩnh viễn cho tài khoản vBook của bạn.',
-    ogImage: DEFAULT_OG_IMAGE,
-  },
-  '/name-color': {
-    title: 'Name Color | vBook Toolkit',
-    description: 'Xem hiệu ứng màu sắc cho nickname tài khoản vBook.',
-    keywords:
-      'doi mau nick vbook, vbook ten nhieu mau, vbook ten mau sac, gradient nickname vbook, name color vbook',
-    ogTitle: 'Tên nhiều màu | vBook Toolkit',
-    ogDescription:
-      'Xem trước hiệu ứng chuyển màu cho biệt danh tài khoản vBook của bạn.',
+      'Hướng dẫn nâng cấp Premium chính thức qua Google Play và App Store để kích hoạt đặc quyền cho tài khoản vBook của bạn.',
     ogImage: DEFAULT_OG_IMAGE,
   },
   '/font-preview': {

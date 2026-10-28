@@ -10,7 +10,6 @@ import {
   Download,
   BookOpen,
   Code2,
-  Palette,
   Boxes,
   Type,
   FolderDown,
@@ -212,15 +211,6 @@ export const Header: React.FC = () => {
             >
               <Sparkles className="w-4 h-4 text-amber-500 flex-shrink-0" />
               <span className="truncate">Premium</span>
-            </Link>
-
-            <Link
-              to="/name-color"
-              onClick={closeMenu}
-              className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2 text-slate-800 dark:text-slate-200 hover:border-brand-primary/50 transition-colors"
-            >
-              <Palette className="w-4 h-4 text-purple-500 flex-shrink-0" />
-              <span className="truncate">Tên Nhiều Màu</span>
             </Link>
 
             <Link

@@ -19,6 +19,7 @@ import {
   OfficialReleases,
   INITIAL_RELEASES,
   fetchLatestReleases,
+  GOOGLE_PLAY_STORE_URL,
   IOS_APP_STORE_URL,
   GITHUB_LEGACY_APK_URL,
   OFFICIAL_SITE_URL,
@@ -28,15 +29,15 @@ import {
 } from '../services/releaseService';
 
 // Official Brand SVG Vector Icons
-const AppleBrandIcon: React.FC<{ className?: string }> = ({ className = 'w-7 h-7' }) => (
+const GooglePlayBrandIcon: React.FC<{ className?: string }> = ({ className = 'w-7 h-7' }) => (
   <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.75 1.04-1.8 0.93-2.85-.9.04-1.99.6-2.61 1.34-.55.63-.99 1.68-.86 2.7.99.08 2-.46 2.54-1.19z" />
+    <path d="M3.609 1.814L13.793 12 3.61 22.186c-.378-.363-.61-.88-.61-1.464V3.278c0-.584.232-1.101.609-1.464zm11.238 11.24L4.82 23.082l10.027-10.028zm1.061-1.061L6.096.905l9.812 9.812v.276l-.061.061zM17.414 10.45l2.87 1.62c.677.382.677 1.002 0 1.384l-2.87 1.62-1.89-1.89 1.89-1.89z" />
   </svg>
 );
 
-const AndroidBrandIcon: React.FC<{ className?: string }> = ({ className = 'w-7 h-7' }) => (
+const AppleBrandIcon: React.FC<{ className?: string }> = ({ className = 'w-7 h-7' }) => (
   <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.551 0 .9993.4482.9993.9993.0001.5511-.4483.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.411 13.8559 8.127 12 8.127c-1.856 0-3.5908.284-5.1367.8227L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9974 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3433-4.1021-2.689-7.5743-6.1185-9.4396" />
+    <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.75 1.04-1.8 0.93-2.85-.9.04-1.99.6-2.61 1.34-.55.63-.99 1.68-.86 2.7.99.08 2-.46 2.54-1.19z" />
   </svg>
 );
 
@@ -302,20 +303,20 @@ export const DownloadPage: React.FC = () => {
 
         {/* 2 NÚT PILL TO BẢN ĐẶC TRƯNG CỦA EYEDROP.AI */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-5 w-full max-w-lg px-4">
-          {/* NÚT 1: ANDROID APK */}
+          {/* NÚT 1: GOOGLE PLAY */}
           <a
-            href={releases.android.universalApkUrl}
+            href={GOOGLE_PLAY_STORE_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="w-full sm:w-60 h-16 rounded-full bg-[#181d4a] hover:bg-[#038fd2] text-white flex items-center justify-center gap-3 transition-all duration-300 shadow-lg hover:shadow-xl hover:scale-102 active:scale-98 group px-5"
           >
-            <AndroidBrandIcon className="w-7 h-7 text-white flex-shrink-0" />
+            <GooglePlayBrandIcon className="w-7 h-7 text-white flex-shrink-0" />
             <div className="text-left">
               <div className="text-[11px] font-medium text-slate-300 group-hover:text-white/90 leading-tight">
-                {releases.android.version ? `Bản v${releases.android.version}` : 'Bản mới nhất'}
+                Có sẵn trên
               </div>
               <div className="text-[17px] font-bold leading-tight">
-                Tải Android APK
+                Google Play
               </div>
             </div>
           </a>
@@ -795,13 +796,13 @@ export const DownloadPage: React.FC = () => {
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 w-full max-w-md mx-auto pt-2">
           <a
-            href={releases.android.universalApkUrl}
+            href={GOOGLE_PLAY_STORE_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="w-full sm:w-56 h-14 rounded-full bg-[#181d4a] hover:bg-[#038fd2] text-white flex items-center justify-center gap-2.5 transition-all shadow-md hover:shadow-lg hover:scale-102"
           >
-            <AndroidBrandIcon className="w-5 h-5 text-white" />
-            <span className="text-sm font-bold">Tải Android APK</span>
+            <GooglePlayBrandIcon className="w-5 h-5 text-white" />
+            <span className="text-sm font-bold">Tải trên Google Play</span>
           </a>
 
           <a

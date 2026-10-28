@@ -25,7 +25,7 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
   },
   {
     id: 'donate_premium',
-    title: 'Donate và premium',
+    title: 'Tài khoản và Premium',
   },
   {
     id: 'other_tools',
@@ -41,7 +41,7 @@ export const TOOLS_CONFIG: ToolItem[] = [
     tag: 'Cài đặt',
     category: 'install_guide',
     author: 'vBook Team',
-    description: 'Tổng hợp link tải bộ cài đặt mới nhất cho Android (APK, Beta) và iOS.',
+    description: 'Tổng hợp link tải chính thức từ Google Play, App Store và các gói cài đặt cho máy tính.',
     route: '/download',
     iconName: 'Download',
   },
@@ -58,26 +58,16 @@ export const TOOLS_CONFIG: ToolItem[] = [
     externalUrl: 'https://vbookapp.gitbook.io/huong-dan-su-dung',
   },
 
-  // 2. DONATE VÀ PREMIUM
+  // 2. TÀI KHOẢN VÀ PREMIUM
   {
     id: 'premium',
-    title: 'Nâng Cấp Premium (Admin vBook)',
+    title: 'Nâng Cấp Premium (Hướng Dẫn)',
     tag: 'Tài khoản',
     category: 'donate_premium',
     author: 'vBook Community',
-    description: 'Ủng hộ kinh phí cho Admin vBook và kích hoạt toàn bộ đặc quyền tài khoản Premium.',
+    description: 'Hướng dẫn kích hoạt đặc quyền Premium trực tiếp trên ứng dụng qua Google Play và App Store.',
     route: '/premium',
     iconName: 'HeartHandshake',
-  },
-  {
-    id: 'name-color',
-    title: 'Tên Nhiều Màu',
-    tag: 'Cá nhân hóa',
-    category: 'donate_premium',
-    author: 'ngatngay',
-    description: 'Xem trước hiệu ứng màu gradient cho nickname và sinh mã kích hoạt nhanh.',
-    route: '/name-color',
-    iconName: 'Palette',
   },
 
   // 3. CÔNG CỤ KHÁC

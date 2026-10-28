@@ -46,6 +46,9 @@ export const INITIAL_RELEASES: OfficialReleases = {
   },
 };
 
+export const GOOGLE_PLAY_STORE_URL =
+  'https://play.google.com/store/apps/details?id=com.vbook.android';
+
 export const IOS_APP_STORE_URL =
   'https://apps.apple.com/us/app/vbook-%C4%91%E1%BB%8Dc-truy%E1%BB%87n-s%C3%A1ch/id6808265499';
 

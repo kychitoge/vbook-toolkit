@@ -3,7 +3,6 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Home } from './pages/Home';
 import { PremiumPage } from './pages/Premium';
-import { NameColorPage } from './pages/NameColor';
 import { DownloadPage } from './pages/Download';
 import { RuleTesterPage } from './pages/RuleTester';
 import { FontPreviewPage } from './pages/FontPreview';
@@ -21,7 +20,9 @@ export const App: React.FC = () => {
           {/* Alias redirect /donate -> /premium */}
           <Route path="/donate" element={<Navigate to="/premium" replace />} />
           
-          <Route path="/name-color" element={<NameColorPage />} />
+          {/* Alias redirect /name-color -> / */}
+          <Route path="/name-color" element={<Navigate to="/" replace />} />
+          
           <Route path="/download" element={<DownloadPage />} />
           <Route path="/rule-tester" element={<RuleTesterPage />} />
           <Route path="/font-preview" element={<FontPreviewPage />} />

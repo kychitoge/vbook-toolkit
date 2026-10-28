@@ -35,3 +35,28 @@ Tài liệu này lưu trữ các quyết định kiến trúc và chuẩn hóa g
   - Giao diện sạch sẽ, chuyên nghiệp, đồng bộ 100% giữa Light Mode và Dark Mode.
   - Khắc phục vĩnh viễn lỗi vỡ font tiếng Việt.
   - Chuẩn hóa nền tảng để áp dụng đồng loạt cho các trang còn lại: `/` (Home), `/premium`, `/name-color`, `/font-preview`, `/rule-tester`, `/get-name`.
+
+---
+
+## [ADR-002] Chuyển Đổi Mô Hình Phân Phối Lên Store, Đóng Cổng Donate STK & Khai Tử Tính Năng Tên Nhiều Màu
+- **Ngày**: 2026-10-28
+- **Trạng thái**: Đã duyệt (Approved)
+- **Bối cảnh**:
+  - vBook Android đã chính thức phát hành trên Google Play Store (`com.vbook.android`). Các bản APK độc lập trên GitHub đã dừng ở bản `1.1.1` và không còn cập nhật OTA. Các dòng máy Android đời mới bắt buộc cài đặt qua CH Play / App Store do hệ điều hành chặn cài đặt file APK ngoài. Các gói cài đặt máy tính (Desktop) vẫn tiếp tục được phát hành qua GitHub.
+  - Do phát hành trên Google Play và App Store, chính sách bắt buộc mọi giao dịch số mở khóa tính năng phải thông qua In-App Purchase. vBook chính thức ngừng nhận donate qua số tài khoản ngân hàng / ví điện tử.
+  - Đồng thời, để tuân thủ chính sách kiểm duyệt Store về nội dung do người dùng tạo (UGC), tính năng Community (Chat và Diễn đàn) trên app đã bị xóa bỏ hoàn toàn.
+- **Quyết định của Tech Lead [Weekday]**:
+  1. **Trang Tải Ứng Dụng (`/download`)**:
+     - Thay thế nút Android APK bằng nút tải chính thức **Google Play** (`https://play.google.com/store/apps/details?id=com.vbook.android`), đặt song song trang trọng cùng nút **App Store**.
+     - Giữ nguyên giao diện tối giản theo phong cách `eyedrop.ai` đã chuẩn hóa tại ADR-001.
+  2. **Trang Nâng Cấp Premium (`/premium` & `/donate`)**:
+     - Tháo dỡ hoàn toàn toàn bộ thông tin thanh toán chuyển khoản: STK MB Bank, mã VietQR, ví MoMo, Viettel Money, PayPal.
+     - Thay thế bằng hướng dẫn nâng cấp In-App Purchase 3 bước: Mở app -> Vào "Cài đặt vBook" (nút thứ 4 ở thanh điều hướng dưới cùng) -> Nâng cấp Premium trực tiếp qua tài khoản Google / Apple.
+     - Giữ nguyên bảng so sánh quyền lợi đầy đủ.
+  3. **Khai tử trang Tên Nhiều Màu (`/name-color`)**:
+     - Xóa bỏ trang `/name-color`, gỡ khỏi danh sách `TOOLS_CONFIG`, gỡ khỏi Header và chuyển hướng route `/name-color` về `/`.
+     - Cập nhật nhóm danh mục thành *"Tài khoản và Premium"*.
+- **Hệ quả**:
+  - Bảo vệ 100% người dùng khỏi rủi ro chuyển nhầm tiền vào STK không còn hỗ trợ kích hoạt.
+  - Trải nghiệm tải ứng dụng đồng bộ hoàn hảo với các chợ ứng dụng chính thức (Google Play & Apple App Store).
+  - Loại bỏ hoàn toàn mã nguồn thừa của tính năng Community đã ngừng hoạt động.

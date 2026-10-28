@@ -1,19 +1,13 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { Link } from 'react-router-dom';
 import {
   Sparkles,
-  CreditCard,
-  Wallet,
-  Globe,
   Check,
   X,
-  Copy,
-  Download,
   Info,
   ExternalLink,
+  AlertTriangle,
 } from 'lucide-react';
-import { useToast } from '../components/Toast';
-import { generateDonateTransferContent } from '../utils/sanitizeTransfer';
-import { getVietQrUrl, downloadQrImage } from '../utils/qrHelper';
 
 interface ComparisonFeature {
   name: string;
@@ -62,38 +56,7 @@ const COMPARISON_FEATURES: ComparisonFeature[] = [
   },
 ];
 
-const AMOUNT_PRESETS = [50000, 100000, 200000, 500000];
-
 export const PremiumPage: React.FC = () => {
-  const { showToast } = useToast();
-  const [email, setEmail] = useState<string>('');
-  const [selectedAmount, setSelectedAmount] = useState<number>(50000);
-  const [customAmount, setCustomAmount] = useState<string>('');
-  const [activeChannel, setActiveChannel] = useState<'bank' | 'momo' | 'viettel' | 'paypal'>('bank');
-  const [copiedField, setCopiedField] = useState<string | null>(null);
-
-  const currentAmount = customAmount ? Math.max(10000, Number(customAmount) || 0) : selectedAmount;
-  const transferContent = generateDonateTransferContent(email);
-  const qrUrl = getVietQrUrl('MB', '9704229200720097', currentAmount, transferContent);
-
-  const handleCopy = (text: string, label: string, field: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedField(field);
-    showToast(`Đã sao chép ${label}`, 'success');
-    setTimeout(() => setCopiedField(null), 1800);
-  };
-
-  const handleDownloadQr = async () => {
-    showToast('Đang tải mã QR...', 'info');
-    const success = await downloadQrImage(qrUrl, `vietqr-premium-${currentAmount}k.png`);
-    if (success) {
-      showToast('Tải mã QR thành công', 'success');
-    } else {
-      window.open(qrUrl, '_blank');
-      showToast('Đã mở ảnh trong tab mới để lưu', 'info');
-    }
-  };
-
   return (
     <div className="space-y-5 w-full">
       {/* Tiêu đề trang tối giản */}
@@ -104,12 +67,12 @@ export const PremiumPage: React.FC = () => {
             <span>Nâng Cấp Tài Khoản Premium</span>
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Ủng hộ kinh phí duy trì máy chủ cho Admin vBook (VU DUC LONG) và kích hoạt toàn bộ đặc quyền
+            Hướng dẫn nâng cấp Premium chính thức và kích hoạt toàn bộ đặc quyền trên ứng dụng vBook
           </p>
         </div>
       </div>
 
-      {/* Bố cục 2 Cột: Quyền Lợi (Trái) & Thanh Toán (Phải) */}
+      {/* Bố cục 2 Cột: Quyền Lợi (Trái) & Hướng Dẫn In-App (Phải) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         {/* CỘT 1 (TRÁI): VERTICAL FEATURE CHECKLIST (BẢNG 3 CỘT DỌC) */}
         <div className="card-flat p-4 sm:p-5 space-y-3.5 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
@@ -118,7 +81,7 @@ export const PremiumPage: React.FC = () => {
               1. Bảng So Sánh Quyền Lợi
             </span>
             <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-              Ủng hộ tối thiểu 50.000đ
+              Đặc quyền tài khoản
             </span>
           </div>
 
@@ -137,7 +100,7 @@ export const PremiumPage: React.FC = () => {
                       <span>Premium</span>
                       <span className="text-[9px] bg-amber-200 dark:bg-amber-800 text-amber-900 dark:text-amber-100 font-bold px-1 rounded">VIP</span>
                     </div>
-                    <div className="text-[10px] font-normal text-amber-800 dark:text-amber-300">Từ 50.000đ</div>
+                    <div className="text-[10px] font-normal text-amber-800 dark:text-amber-300">Nâng cấp qua App</div>
                   </th>
                 </tr>
               </thead>
@@ -227,225 +190,105 @@ export const PremiumPage: React.FC = () => {
           </div>
         </div>
 
-        {/* CỘT 2 (PHẢI): THANH TOÁN & QUÉT MÃ VIETQR */}
+        {/* CỘT 2 (PHẢI): HƯỚNG DẪN NÂNG CẤP TRỰC TIẾP TRONG APP */}
         <div className="card-flat p-4 sm:p-5 space-y-4 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
-          <div className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 pb-2">
-            2. Thông Tin Thanh Toán
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+              2. Cách Nâng Cấp Premium
+            </span>
+            <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 px-2 py-0.5 rounded border border-rose-200 dark:border-rose-900">
+              Không nhận STK
+            </span>
           </div>
 
-          {/* Chọn kênh thanh toán */}
-          <div className="space-y-1">
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Kênh thanh toán
-            </label>
-            <div className="grid grid-cols-4 gap-1.5">
-              {[
-                { id: 'bank', label: 'MB Bank', icon: CreditCard },
-                { id: 'momo', label: 'MoMo', icon: Wallet },
-                { id: 'viettel', label: 'Viettel', icon: Wallet },
-                { id: 'paypal', label: 'PayPal', icon: Globe },
-              ].map((ch) => {
-                const Icon = ch.icon;
-                return (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    onClick={() => setActiveChannel(ch.id as any)}
-                    className={`py-1.5 px-1 text-center rounded-lg border text-xs font-medium flex items-center justify-center gap-1 transition-all ${
-                      activeChannel === ch.id
-                        ? 'bg-brand-primary text-white border-brand-primary shadow-sm font-semibold'
-                        : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5 flex-shrink-0" />
-                    <span className="truncate">{ch.label}</span>
-                  </button>
-                );
-              })}
+          {/* CẢNH BÁO QUAN TRỌNG: KHÔNG NHẬN STK */}
+          <div className="p-3.5 bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl space-y-1.5 text-xs text-amber-950 dark:text-amber-200">
+            <div className="flex items-center gap-2 font-bold text-amber-900 dark:text-amber-100">
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+              <span>Thông báo dừng nhận Donate qua STK</span>
+            </div>
+            <p className="leading-relaxed text-slate-700 dark:text-slate-300">
+              Bản cập nhật vBook hiện tại (từ 1.1.2 trở đi) <strong>không nhận donate qua STK (ngân hàng)</strong> để lên Premium nữa. Mọi giao dịch nâng cấp hiện được tích hợp trực tiếp và an toàn bên trong ứng dụng.
+            </p>
+          </div>
+
+          {/* HƯỚNG DẪN 3 BƯỚC NÂNG CẤP TRONG APP */}
+          <div className="space-y-3">
+            <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+              Các bước nâng cấp trong ứng dụng:
+            </h3>
+
+            <div className="space-y-2.5">
+              <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800">
+                <div className="w-6 h-6 rounded-full bg-brand-primary text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
+                  1
+                </div>
+                <div className="text-xs text-slate-700 dark:text-slate-300 space-y-0.5">
+                  <div className="font-bold text-slate-900 dark:text-slate-100">Mở app vBook trên thiết bị</div>
+                  <p className="text-slate-500 dark:text-slate-400">
+                    Đảm bảo bạn đang sử dụng phiên bản mới nhất cài đặt từ Google Play hoặc App Store.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800">
+                <div className="w-6 h-6 rounded-full bg-brand-primary text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
+                  2
+                </div>
+                <div className="text-xs text-slate-700 dark:text-slate-300 space-y-0.5">
+                  <div className="font-bold text-slate-900 dark:text-slate-100">Vào mục &quot;Cài đặt vBook&quot;</div>
+                  <p className="text-slate-500 dark:text-slate-400">
+                    Nhấn vào biểu tượng Cài đặt (nút thứ 4 ở thanh điều hướng dưới cùng của ứng dụng).
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800">
+                <div className="w-6 h-6 rounded-full bg-brand-primary text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
+                  3
+                </div>
+                <div className="text-xs text-slate-700 dark:text-slate-300 space-y-0.5">
+                  <div className="font-bold text-slate-900 dark:text-slate-100">Chọn Nâng cấp Premium</div>
+                  <p className="text-slate-500 dark:text-slate-400">
+                    Chọn gói mong muốn và xác nhận thanh toán trực tiếp qua Google Play hoặc Apple App Store.
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Nhập Email */}
-          <div className="space-y-1">
-            <label htmlFor="user_email" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Email vBook kích hoạt <span className="text-rose-500">*</span>
-            </label>
-            <input
-              id="user_email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="vi_du@gmail.com"
-              className="input-flat text-xs"
-            />
+          {/* LỜI DẶN QUAN TRỌNG TỪ ADMIN */}
+          <div className="p-3.5 bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-xl space-y-2 text-xs">
+            <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+              <Info className="w-4 h-4 text-brand-primary flex-shrink-0" />
+              <span>Lưu ý quan trọng:</span>
+            </div>
+            <ul className="space-y-1.5 text-slate-600 dark:text-slate-300 list-disc list-inside text-[11.5px] leading-relaxed">
+              <li>
+                <strong>Bản hiện tại dùng tốt:</strong> KHÔNG cần làm gì.
+              </li>
+              <li>
+                <strong>Muốn dùng bản mới:</strong> Tự sao lưu dữ liệu và tự chuyển đổi sang bản Store.
+              </li>
+              <li>
+                <strong>Muốn nâng cấp Premium:</strong> Thực hiện theo 3 bước hướng dẫn ở trên.
+              </li>
+              <li>
+                <strong>Lỡ Donate qua STK trước đây:</strong> Vui lòng liên hệ kênh Discord để được hỗ trợ kiểm tra.
+              </li>
+            </ul>
           </div>
 
-          {/* Chọn số tiền (Chỉ hiển thị khi chọn Bank) */}
-          {activeChannel === 'bank' && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-700 dark:text-slate-300">Số tiền ủng hộ:</span>
-                <span className="font-bold text-brand-primary dark:text-sky-400 font-mono">{currentAmount.toLocaleString('vi-VN')} đ</span>
-              </div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {AMOUNT_PRESETS.map((amt) => (
-                  <button
-                    key={amt}
-                    type="button"
-                    onClick={() => {
-                      setSelectedAmount(amt);
-                      setCustomAmount('');
-                    }}
-                    className={`py-1.5 text-xs font-semibold rounded-lg border transition-all ${
-                      selectedAmount === amt && !customAmount
-                        ? 'bg-brand-tint dark:bg-sky-950/60 border-brand-primary text-brand-dark dark:text-sky-300 shadow-sm'
-                        : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    {amt / 1000}k
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* KHUNG THANH TOÁN (MB Bank VietQR hoặc Phương Thức Khác) */}
-          {activeChannel === 'bank' ? (
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
-              {/* QR Image to rõ nét tối đa */}
-              <div className="flex flex-col items-center justify-center p-2.5 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl relative group">
-                <button
-                  type="button"
-                  onClick={handleDownloadQr}
-                  className="absolute top-3.5 right-3.5 btn-secondary p-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 bg-white/90 dark:bg-slate-800/90 backdrop-blur shadow-sm rounded-md"
-                  title="Tải ảnh mã QR về máy"
-                >
-                  <Download className="w-4 h-4" />
-                </button>
-                <div className="bg-white p-2 border border-slate-200 rounded-lg w-full max-w-[320px] sm:max-w-[360px] aspect-square flex items-center justify-center shadow-sm">
-                  <img
-                    src={qrUrl}
-                    alt="Mã VietQR"
-                    className="w-full h-full object-contain"
-                    loading="lazy"
-                  />
-                </div>
-              </div>
-
-              {/* Chi tiết STK, số tiền, lời nhắn */}
-              <div className="space-y-2 text-xs">
-                {/* MB Bank */}
-                <div className="p-2.5 bg-slate-50 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800 rounded-lg flex items-center justify-between">
-                  <div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Ngân hàng MB Bank (VU DUC LONG)</div>
-                    <div className="font-mono font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100">9704229200720097</div>
-                  </div>
-                  <button
-                    onClick={() => handleCopy('9704229200720097', 'STK', 'stk')}
-                    className="btn-secondary p-1.5 text-slate-600 dark:text-slate-300"
-                    title="Sao chép STK"
-                  >
-                    {copiedField === 'stk' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-
-                {/* Số tiền */}
-                <div className="p-2.5 bg-slate-50 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800 rounded-lg flex items-center justify-between">
-                  <div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Số tiền ủng hộ</div>
-                    <div className="font-bold text-xs sm:text-sm text-brand-primary dark:text-sky-400">{currentAmount.toLocaleString('vi-VN')} đ</div>
-                  </div>
-                  <button
-                    onClick={() => handleCopy(currentAmount.toString(), 'Số tiền', 'amt')}
-                    className="btn-secondary p-1.5 text-slate-600 dark:text-slate-300"
-                    title="Sao chép số tiền"
-                  >
-                    {copiedField === 'amt' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-
-                {/* Lời nhắn NAPAS */}
-                <div className="p-2.5 bg-sky-50/80 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 rounded-lg flex items-center justify-between">
-                  <div className="pr-2 overflow-hidden">
-                    <div className="text-[10px] text-sky-800 dark:text-sky-300 font-medium">Lời nhắn chuẩn (NAPAS)</div>
-                    <div className="font-mono font-bold text-xs sm:text-[13px] text-sky-950 dark:text-sky-100 truncate">
-                      {transferContent}
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => handleCopy(transferContent, 'Lời nhắn', 'content')}
-                    className="btn-primary p-1.5 flex-shrink-0"
-                    title="Sao chép lời nhắn"
-                  >
-                    {copiedField === 'content' ? <Check className="w-3.5 h-3.5 text-white" /> : <Copy className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : activeChannel === 'momo' ? (
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3 text-center">
-              <div className="w-10 h-10 bg-pink-50 dark:bg-pink-950/40 border border-pink-200 dark:border-pink-800/60 rounded-full flex items-center justify-center mx-auto text-[#a50064] dark:text-pink-400">
-                <Wallet className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Ủng hộ qua Ví MoMo</h3>
-              <div className="p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded font-mono text-xs text-slate-700 dark:text-slate-300">
-                https://me.momo.vn/donatevbook
-              </div>
-              <div className="p-2.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded text-xs text-amber-900 dark:text-amber-200 text-left">
-                <strong>Lời nhắn MoMo:</strong> <span className="font-mono">{transferContent}</span>
-              </div>
-              <a
-                href="https://me.momo.vn/donatevbook"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-primary w-full bg-[#a50064] hover:bg-[#850050]"
-              >
-                <span>Mở Ví MoMo</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
-          ) : activeChannel === 'viettel' ? (
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3 text-center">
-              <div className="w-10 h-10 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-full flex items-center justify-center mx-auto text-[#ee0033] dark:text-red-400">
-                <Wallet className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Ủng hộ qua Viettel Money</h3>
-              <div className="p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded font-mono text-xs text-slate-700 dark:text-slate-300 break-all">
-                https://vtpay.page.link/sNV8QjDqmB2k4tw5A
-              </div>
-              <div className="p-2.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded text-xs text-amber-900 dark:text-amber-200 text-left">
-                <strong>Lời nhắn:</strong> <span className="font-mono">{transferContent}</span>
-              </div>
-              <a
-                href="https://vtpay.page.link/sNV8QjDqmB2k4tw5A"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-primary w-full bg-[#ee0033] hover:bg-[#cc002c]"
-              >
-                <span>Mở Viettel Money</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
-          ) : (
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3 text-center">
-              <div className="w-10 h-10 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 rounded-full flex items-center justify-center mx-auto text-[#003087] dark:text-sky-400">
-                <Globe className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Ủng hộ qua PayPal Quốc Tế</h3>
-              <div className="p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded font-mono text-xs text-slate-700 dark:text-slate-300">
-                https://paypal.me/donatevbook
-              </div>
-              <a
-                href="https://paypal.me/donatevbook"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-primary w-full bg-[#003087] hover:bg-[#00205b]"
-              >
-                <span>Mở PayPal</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
-          )}
+          {/* NÚT ĐẾN TRANG TẢI APP */}
+          <div className="pt-2">
+            <Link
+              to="/download"
+              className="btn-primary w-full py-2.5 text-xs font-bold rounded-xl flex items-center justify-center gap-2 shadow-sm"
+            >
+              <span>Xem link tải ứng dụng chính thức</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
       </div>
     </div>
