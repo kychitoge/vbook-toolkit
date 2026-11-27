@@ -60,3 +60,20 @@ Tài liệu này lưu trữ các quyết định kiến trúc và chuẩn hóa g
   - Bảo vệ 100% người dùng khỏi rủi ro chuyển nhầm tiền vào STK không còn hỗ trợ kích hoạt.
   - Trải nghiệm tải ứng dụng đồng bộ hoàn hảo với các chợ ứng dụng chính thức (Google Play & Apple App Store).
   - Loại bỏ hoàn toàn mã nguồn thừa của tính năng Community đã ngừng hoạt động.
+
+---
+
+## [ADR-003] Kiến Trúc Engine Xem Trước Skin Trình Đọc vBook (`/preview-skin`)
+- **Ngày**: 2026-11-27
+- **Trạng thái**: Đã duyệt (Approved)
+- **Bối cảnh**:
+  - Người làm skin cho vBook cần một công cụ trên web để kiểm tra tính hợp lệ của gói `.zip` / `skin.json` và xem trước toàn màn hình theo giờ trong ngày, chế độ tối, E-ink và bố cục 2 trang trên tablet mà không phải cài đi cài lại lên app.
+- **Quyết định của Tech Lead [Weekday]**:
+  1. **Render bằng DOM định vị tuyệt đối (1 dp = 1 CSS px)**: Dễ dàng phân trang text bằng CSS multi-column và giữ sắc nét cho chữ tiếng Việt có dấu, đồng thời tách 4 texture (`paper`, `do`, `linen`, `aged`) ra render tile 180×180 dp bằng HTML5 Canvas rồi lặp lại qua CSS `background-repeat`.
+  2. **Engine biểu thức tự viết (Tokenizer + Pratt Parser)**: Tuyệt đối không dùng `eval()` hay `new Function()`. Biểu thức giới hạn ≤ 512 ký tự, chỉ tra cứu biến phẳng được phép trong spec §7.
+  3. **Port 1:1 thuật toán Texture của app**: Sử dụng Mulberry32 PRNG với seed `ordinal + 7` và thứ tự gọi RNG cố định theo `docs/modules/skin-texture-algorithm.md`.
+  4. **Kiểm định qua Vitest**: Bổ sung unit test cho toàn bộ engine (expression, color/Oklab, geometry, when, loader, textures) để đảm bảo tương thích contract.
+- **Hệ quả**:
+  - Vận hành 100% client-side, chi phí $0.
+  - Giao diện tuân thủ Anti-Nesting và Microsoft Writing Style Guide: vùng kéo thả phẳng, xem trước dạng Studio 2 cột (Desktop) / Tràn viền + Bottom Sheet (Mobile) render qua `createPortal` vào `document.body`, nền sân khấu thích ứng theo độ sáng skin, font đọc mặc định `Sans` (`Inter`) và nạp `Noto Serif` tránh vỡ dấu tiếng Việt.
+  - Kiểm định qua `67` unit test Vitest (gồm `48` test cases đối chứng contract viết độc lập).

@@ -82,6 +82,16 @@ export const TOOLS_CONFIG: ToolItem[] = [
     iconName: 'Type',
   },
   {
+    id: 'preview-skin',
+    title: 'Xem Trước Skin Đọc',
+    tag: 'Xem trước',
+    category: 'other_tools',
+    author: 'kychitoge',
+    description: 'Nhập gói skin trình đọc vBook và xem trước toàn màn hình theo giờ, chế độ tối và thiết bị.',
+    route: '/preview-skin',
+    iconName: 'Palette',
+  },
+  {
     id: 'rule-tester',
     title: 'vBook Rule Tester',
     tag: 'Dịch thuật',

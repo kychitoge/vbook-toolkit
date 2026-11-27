@@ -28,6 +28,7 @@ Dự án được xây dựng theo phong cách giao diện phẳng tối giản 
 | 8 | **Data QT Collection** | `/qt` | `kychi` | Redirect tức thì (302) sang kho bộ sưu tập dữ liệu QuickTranslate `qt.vbookext.me/collections`. |
 | 9 | **Get Names (Tải Names)** | `/get-name` | `duongden`, `mol` | Tiện ích bóc tách và tải từ điển tên riêng (QuickTranslate) từ Wikidich, Sangtacviet, Chiasename kèm Live Sandbox & xuất file. |
 | 10 | **Kho Sách Điện Tử OPDS** | `/opds` | vBook Community | Redirect tức thì (302) sang kho danh mục sách điện tử OPDS `opds.vbookext.me/` kèm tài liệu cấu hình tại Discord & diễn đàn vBook. |
+| 11 | **Xem Trước Skin Đọc** | `/preview-skin` | `kychitoge` | Kiểm tra hợp lệ gói `.zip` / `skin.json` theo chuẩn vBook và xem trước dạng Studio 2 cột (khung giờ Oklab, chế độ tối, E-ink, 2 trang, kéo thả cập nhật trực tiếp). |
 
 
 ---

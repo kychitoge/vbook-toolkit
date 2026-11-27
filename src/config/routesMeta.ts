@@ -91,4 +91,15 @@ export const ROUTES_META: Record<string, RouteMeta> = {
       'Tải từ điển tên riêng (Names) cho QuickTranslate từ Wikidich, Sangtacviet và Chiasename.',
     ogImage: DEFAULT_OG_IMAGE,
   },
+  '/preview-skin': {
+    title: 'Preview Skin | vBook Toolkit',
+    description:
+      'Nhập gói skin trình đọc vBook (.zip hoặc skin.json) và xem trước toàn màn hình theo giờ, chế độ tối và E-ink.',
+    keywords:
+      'vbook skin, vbook reader skin, preview skin vbook, skin.json vbook, xem truoc skin doc truyen',
+    ogTitle: 'Xem trước skin trình đọc | vBook Toolkit',
+    ogDescription:
+      'Kiểm tra gói skin trình đọc vBook và xem trước toàn màn hình theo giờ, chế độ tối và bố cục nhiều trang.',
+    ogImage: DEFAULT_OG_IMAGE,
+  },
 };

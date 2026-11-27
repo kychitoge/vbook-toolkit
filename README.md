@@ -20,6 +20,7 @@ Giao diện được thiết kế theo phong cách phẳng tối giản (**Flat 
 | 8 | **Data QT Collection** | `/qt` | Chuyển hướng tức thì sang kho bộ sưu tập dữ liệu QuickTranslate `qt.vbookext.me/collections`. |
 | 9 | **Get Names (Tải Names)** | `/get-name` | Tiện ích bóc tách và tải từ điển tên riêng (QuickTranslate) từ Wikidich, Sangtacviet, Chiasename kèm Live Sandbox & xuất file. |
 | 10 | **Kho Sách Điện Tử OPDS** | `/opds` | Chuyển hướng tức thì (302) sang kho danh mục sách điện tử OPDS `opds.vbookext.me/` (hướng dẫn tại Discord & diễn đàn vBook). |
+| 11 | **Xem Trước Skin Đọc** | `/preview-skin` | Nhập gói `.zip` hoặc tệp `skin.json` chuẩn vBook (schema 1), kiểm tra hợp lệ và xem trước trực quan kiểu Studio (khung giờ 15 phút Oklab, chế độ tối, E-ink, bố cục 2 trang, kéo thả cập nhật nhanh). |
 
 ---
 
@@ -50,9 +51,14 @@ pnpm install
 pnpm run dev
 ```
 
-### 4. Build Production
+### 4. Chạy kiểm thử (Unit Tests)
 ```bash
-pnpm run build
+npm test
+```
+
+### 5. Build Production
+```bash
+npm run build
 ```
 Thư mục xuất bản: `dist/`
 

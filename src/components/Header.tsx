@@ -13,6 +13,7 @@ import {
   Boxes,
   Type,
   FolderDown,
+  Palette,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 
@@ -66,6 +67,18 @@ export const Header: React.FC = () => {
           >
             <Type className="w-3.5 h-3.5 text-sky-500" />
             <span>Thử Font & Nền</span>
+          </Link>
+
+          <Link
+            to="/preview-skin"
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md transition-colors ${
+              location.pathname === '/preview-skin'
+                ? 'bg-slate-100 text-slate-900 font-semibold border border-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-900'
+            }`}
+          >
+            <Palette className="w-3.5 h-3.5 text-indigo-500" />
+            <span>Xem Skin</span>
           </Link>
 
           <Link
@@ -229,6 +242,15 @@ export const Header: React.FC = () => {
             >
               <FolderDown className="w-4 h-4 text-emerald-500 flex-shrink-0" />
               <span className="truncate">Get Names</span>
+            </Link>
+
+            <Link
+              to="/preview-skin"
+              onClick={closeMenu}
+              className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2 text-slate-800 dark:text-slate-200 hover:border-brand-primary/50 transition-colors"
+            >
+              <Palette className="w-4 h-4 text-indigo-500 flex-shrink-0" />
+              <span className="truncate">Xem Skin</span>
             </Link>
           </div>
 

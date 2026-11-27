@@ -22,6 +22,7 @@ graph TD
         Layout --> Download[Tải Ứng Dụng vBook]
         Layout --> RuleTester[vBook Rule Tester Web]
         Layout --> FontPreview[Thử Font & Nền Live Sandbox]
+        Layout --> SkinPreview[Xem Trước Skin Đọc Studio]
         
         Layout -. Instant Redirect .-> GitBook[HDSD GitBook /hdsd]
         Layout -. Instant Redirect .-> VBookExt[Nguồn Extension /extension]
@@ -36,6 +37,7 @@ graph TD
     subgraph Core_Engines [Core Engine Độc Lập]
         RuleTester --> RuleParser[Rule Parser & Compiler]
         RuleTester --> RuleValidator[Rule Syntax & Anchor Validator]
+        SkinPreview --> SkinEngine[Skin Engine: Loader, Pratt Expr, Oklab Color, Geometry, Procedural Textures]
     end
 ```
 
