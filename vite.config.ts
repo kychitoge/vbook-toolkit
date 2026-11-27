@@ -69,7 +69,7 @@ function generateMetaPagesPlugin(): Plugin {
           `<meta property="og:description" content="${ogDescription}" />`
         );
 
-        let ogImageReplacement = `<meta property="og:image" content="${ogImage}" />\n    <meta property="og:url" content="${canonicalUrl}" />`;
+        let ogImageReplacement = `<link rel="canonical" href="${canonicalUrl}" />\n    <meta property="og:image" content="${ogImage}" />\n    <meta property="og:image:type" content="image/png" />\n    <meta property="og:url" content="${canonicalUrl}" />`;
         if (meta.ogImageWidth && meta.ogImageHeight) {
           ogImageReplacement += `\n    <meta property="og:image:width" content="${meta.ogImageWidth}" />\n    <meta property="og:image:height" content="${meta.ogImageHeight}" />\n    <meta property="og:image:alt" content="${ogTitle}" />`;
         }

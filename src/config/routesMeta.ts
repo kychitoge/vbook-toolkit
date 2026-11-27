@@ -15,6 +15,7 @@ export interface RouteMeta {
 export const SITE_BASE_URL = 'https://tool.vbookext.me';
 export const DEFAULT_OG_IMAGE = 'https://tool.vbookext.me/icon-64.png';
 export const DOWNLOAD_OG_IMAGE = 'https://tool.vbookext.me/og-download.png';
+export const PREVIEW_SKIN_OG_IMAGE = 'https://tool.vbookext.me/og-preview-skin.png';
 
 /**
  * Quy ước cho ogTitle / ogDescription (theo Microsoft Style Guide, tiếng Việt):
@@ -92,14 +93,17 @@ export const ROUTES_META: Record<string, RouteMeta> = {
     ogImage: DEFAULT_OG_IMAGE,
   },
   '/preview-skin': {
-    title: 'Preview Skin | vBook Toolkit',
+    title: 'Skin Reader preview | vBook Toolkit',
     description:
-      'Nhập gói skin trình đọc vBook (.zip hoặc skin.json) và xem trước toàn màn hình theo giờ, chế độ tối và E-ink.',
+      'Xem trước giao diện skin reader vBook theo khung giờ, chế độ tối, E-ink và bố cục 2 trang ngay trên trình duyệt.',
     keywords:
       'vbook skin, vbook reader skin, preview skin vbook, skin.json vbook, xem truoc skin doc truyen',
-    ogTitle: 'Xem trước skin trình đọc | vBook Toolkit',
+    ogTitle: 'Xem trước skin reader | vBook Toolkit',
     ogDescription:
-      'Kiểm tra gói skin trình đọc vBook và xem trước toàn màn hình theo giờ, chế độ tối và bố cục nhiều trang.',
-    ogImage: DEFAULT_OG_IMAGE,
+      'Tải lên gói skin để kiểm tra và xem trước giao diện vBook theo khung giờ, chế độ tối và E-ink.',
+    ogImage: PREVIEW_SKIN_OG_IMAGE,
+    ogImageWidth: 1200,
+    ogImageHeight: 630,
+    twitterCard: 'summary_large_image',
   },
 };

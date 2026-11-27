@@ -12,6 +12,11 @@ function updateMetaTag(attribute: 'name' | 'property', attrValue: string, conten
   element.setAttribute('content', content);
 }
 
+function removeMetaTag(attribute: 'name' | 'property', attrValue: string) {
+  const element = document.querySelector(`meta[${attribute}="${attrValue}"]`);
+  if (element) element.remove();
+}
+
 export function usePageMeta(customMeta?: Partial<RouteMeta>) {
   const location = useLocation();
 
@@ -41,11 +46,14 @@ export function usePageMeta(customMeta?: Partial<RouteMeta>) {
     updateMetaTag('property', 'og:description', ogDescription);
     updateMetaTag('property', 'og:url', canonicalUrl);
     updateMetaTag('property', 'og:image', ogImage);
-    if (baseMeta?.ogImageWidth) {
+    if (baseMeta?.ogImageWidth && baseMeta?.ogImageHeight) {
       updateMetaTag('property', 'og:image:width', String(baseMeta.ogImageWidth));
-    }
-    if (baseMeta?.ogImageHeight) {
       updateMetaTag('property', 'og:image:height', String(baseMeta.ogImageHeight));
+      updateMetaTag('property', 'og:image:alt', ogTitle);
+    } else {
+      removeMetaTag('property', 'og:image:width');
+      removeMetaTag('property', 'og:image:height');
+      removeMetaTag('property', 'og:image:alt');
     }
 
     // 4. Twitter
