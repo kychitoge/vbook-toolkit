@@ -1,13 +1,70 @@
 import JSZip from 'jszip';
 import { SkinJson, SkinPackage } from './types';
+import { MAX_GROUP_CHILDREN, MAX_GROUP_DEPTH } from './group';
 
 export const MAX_ZIP_BYTES = 32 * 1024 * 1024; // 32 MB (§2)
 export const MAX_UNPACKED_BYTES = 128 * 1024 * 1024; // 128 MB (§2)
 export const RECOMMENDED_ZIP_BYTES = 150 * 1024; // 150 KB (§2)
+export const MAX_SUPPORTED_MIN_APP = 2; // Level 2 (§3)
 export const ID_REGEX = /^[A-Za-z0-9_-]{1,64}$/;
 
-const SUPPORTED_LAYER_TYPES = new Set(['image', 'set', 'text', 'shape', 'texture']);
+const SUPPORTED_LAYER_TYPES = new Set(['image', 'set', 'text', 'shape', 'texture', 'group']);
 const IMAGE_EXTENSIONS = new Set(['.png', '.webp', '.jpg', '.jpeg']);
+
+function hasTemplateExpr(raw: string): boolean {
+  return raw.includes('{') && raw.includes('}');
+}
+
+function validateLayerList(
+  layers: unknown[],
+  warnings: string[],
+  groupDepth = 0,
+  prefix = ''
+): void {
+  layers.forEach((layer, idx) => {
+    const label = `${prefix}#${idx}`;
+    if (!layer || typeof layer !== 'object') {
+      warnings.push(`Lớp ${label} không đúng định dạng đối tượng nên sẽ được bỏ qua.`);
+      return;
+    }
+    const l = layer as Record<string, unknown>;
+    if (l.type === 'frame') {
+      warnings.push(`Lớp ${label} dùng loại "frame" chưa được vBook hiển thị nên sẽ được bỏ qua.`);
+    } else if (typeof l.type !== 'string' || !SUPPORTED_LAYER_TYPES.has(l.type)) {
+      warnings.push(
+        `Lớp ${label} dùng loại "${String(l.type)}" chưa được hỗ trợ nên sẽ được bỏ qua.`
+      );
+    }
+    if (
+      l.type === 'image' &&
+      typeof l.src === 'string' &&
+      !hasTemplateExpr(l.src) &&
+      !normalizeSafePath(l.src)
+    ) {
+      warnings.push(
+        `Đường dẫn ảnh "${l.src}" ở lớp ${label} chưa đúng định dạng tương đối nên ảnh sẽ không hiển thị.`
+      );
+    }
+    if (l.type === 'group') {
+      const nextDepth = groupDepth + 1;
+      if (nextDepth > MAX_GROUP_DEPTH) {
+        warnings.push(
+          `Nhóm lớp ${label} vượt quá giới hạn lồng nhau ${MAX_GROUP_DEPTH} cấp nên sẽ được bỏ qua.`
+        );
+      }
+      if (Array.isArray(l.layers)) {
+        if (l.layers.length > MAX_GROUP_CHILDREN) {
+          warnings.push(
+            `Nhóm lớp ${label} có ${l.layers.length} lớp con, vượt giới hạn ${MAX_GROUP_CHILDREN} lớp. Chỉ ${MAX_GROUP_CHILDREN} lớp đầu tiên được sử dụng.`
+          );
+        }
+        if (nextDepth <= MAX_GROUP_DEPTH) {
+          validateLayerList(l.layers, warnings, nextDepth, `${label} > `);
+        }
+      }
+    }
+  });
+}
 
 export type LoadResult =
   | { ok: true; pkg: SkinPackage; warnings: string[] }
@@ -72,9 +129,9 @@ export function validateSkinJson(
     errors.push(
       `Giá trị "minApp" (${String(obj.minApp)}) cần là số nguyên từ 1 trở lên. Cập nhật skin.json rồi thử lại.`
     );
-  } else if (minApp > 1) {
+  } else if (minApp > MAX_SUPPORTED_MIN_APP) {
     errors.push(
-      `Skin này yêu cầu phiên bản ứng dụng mức ${minApp}, cao hơn mức 1 đang được hỗ trợ. Đặt "minApp": 1 để xem trước.`
+      `Skin này yêu cầu phiên bản ứng dụng mức ${minApp}, cao hơn mức ${MAX_SUPPORTED_MIN_APP} đang được hỗ trợ. Đặt "minApp" tối đa là ${MAX_SUPPORTED_MIN_APP} để xem trước.`
     );
   }
 
@@ -99,25 +156,7 @@ export function validateSkinJson(
   }
 
   if (Array.isArray(obj.layers)) {
-    obj.layers.forEach((layer, idx) => {
-      if (!layer || typeof layer !== 'object') {
-        warnings.push(`Lớp #${idx} không đúng định dạng đối tượng nên sẽ được bỏ qua.`);
-        return;
-      }
-      const l = layer as Record<string, unknown>;
-      if (l.type === 'frame') {
-        warnings.push(`Lớp #${idx} dùng loại "frame" chưa được vBook hiển thị nên sẽ được bỏ qua.`);
-      } else if (typeof l.type !== 'string' || !SUPPORTED_LAYER_TYPES.has(l.type)) {
-        warnings.push(
-          `Lớp #${idx} dùng loại "${String(l.type)}" chưa được hỗ trợ nên sẽ được bỏ qua.`
-        );
-      }
-      if (l.type === 'image' && typeof l.src === 'string' && !normalizeSafePath(l.src)) {
-        warnings.push(
-          `Đường dẫn ảnh "${l.src}" ở lớp #${idx} chưa đúng định dạng tương đối nên ảnh sẽ không hiển thị.`
-        );
-      }
-    });
+    validateLayerList(obj.layers, warnings, 0, '');
   }
 
   if (obj.imageSets && typeof obj.imageSets === 'object' && !Array.isArray(obj.imageSets)) {

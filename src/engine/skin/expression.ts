@@ -1,4 +1,4 @@
-import { ExprContext } from './types';
+import { ExprContext, ExprNum } from './types';
 
 export type ExprValue = string | number | boolean;
 
@@ -188,6 +188,32 @@ function lookupVariable(name: string, ctx: ExprContext): ExprValue {
       return ctx.dayProgress;
     case 'phase':
       return ctx.phase;
+    case 'time.text': {
+      if (typeof ctx.timeText === 'string') return ctx.timeText;
+      const m = ((Math.trunc(ctx.timeMinute) % 1440) + 1440) % 1440;
+      const hh = String(Math.floor(m / 60)).padStart(2, '0');
+      const mm = String(m % 60).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+    case 'battery': {
+      if (
+        typeof ctx.battery === 'number' &&
+        Number.isFinite(ctx.battery) &&
+        ctx.battery >= 0 &&
+        ctx.battery <= 100
+      ) {
+        return ctx.battery;
+      }
+      return '';
+    }
+    case 'i': {
+      if (typeof ctx.i === 'number' && Number.isFinite(ctx.i)) return ctx.i;
+      throw new ExprError('Variable i is only available inside a group');
+    }
+    case 'n': {
+      if (typeof ctx.n === 'number' && Number.isFinite(ctx.n)) return ctx.n;
+      throw new ExprError('Variable n is only available inside a group');
+    }
     default:
       throw new ExprError(`Unknown variable: ${name}`);
   }
@@ -560,10 +586,109 @@ export function evaluateNumber(
     return Number.isFinite(exprOrNum) ? exprOrNum : fallback;
   }
   if (typeof exprOrNum !== 'string') return fallback;
-  const v = evaluateExpr(exprOrNum, ctx, fallback);
+  const src = unwrapSingleExpr(exprOrNum) ?? exprOrNum;
+  const v = evaluateExpr(src, ctx, fallback);
   if (typeof v === 'number' && Number.isFinite(v)) return v;
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
+}
+
+/**
+ * Unwrap a single `{expr}` string (allowing surrounding whitespace).
+ * Returns null if the string is not a single balanced `{...}` wrapper.
+ */
+export function unwrapSingleExpr(str: string): string | null {
+  if (typeof str !== 'string') return null;
+  const trimmed = str.trim();
+  if (trimmed.length < 2 || trimmed[0] !== '{' || trimmed[trimmed.length - 1] !== '}') {
+    return null;
+  }
+  let inQuote: string | null = null;
+  for (let i = 1; i < trimmed.length - 1; i++) {
+    const c = trimmed[i];
+    if (inQuote) {
+      if (c === '\\' && i + 1 < trimmed.length - 1) {
+        i++;
+        continue;
+      }
+      if (c === inQuote) inQuote = null;
+    } else {
+      if (c === "'" || c === '"') {
+        inQuote = c;
+      } else if (c === '}') {
+        // Closed before the end -> multiple expressions or trailing content
+        return null;
+      }
+    }
+  }
+  if (inQuote !== null) return null;
+  return trimmed.slice(1, -1);
+}
+
+/**
+ * Evaluate a §7.1 numeric field (plain number or single `{...}` expression).
+ * Falls back to `fallback` on bad syntax or non-numeric result.
+ */
+export function evalNumericField(
+  val: ExprNum | undefined,
+  ctx: ExprContext,
+  fallback: number
+): number {
+  if (typeof val === 'number') {
+    return Number.isFinite(val) ? val : fallback;
+  }
+  if (typeof val !== 'string') return fallback;
+  const inner = unwrapSingleExpr(val);
+  if (inner === null) return fallback;
+  const res = evaluateExpr(inner, ctx, Number.NaN);
+  return typeof res === 'number' && Number.isFinite(res) ? res : fallback;
+}
+
+/**
+ * Evaluate an optional §7.1 numeric field (such as `rect` sides or `set.highlight`).
+ * Returns `undefined` when omitted, null, invalid syntax, or non-numeric.
+ */
+export function evalOptionalNumericField(
+  val: ExprNum | null | undefined,
+  ctx: ExprContext
+): number | undefined {
+  if (val === null || val === undefined) return undefined;
+  if (typeof val === 'number') {
+    return Number.isFinite(val) ? val : undefined;
+  }
+  if (typeof val !== 'string') return undefined;
+  const inner = unwrapSingleExpr(val);
+  if (inner === null) return undefined;
+  const res = evaluateExpr(inner, ctx, Number.NaN);
+  return typeof res === 'number' && Number.isFinite(res) ? res : undefined;
+}
+
+/**
+ * Evaluate a §7.1 string field (`fill`, `fillEnd`, `stroke`, `color`, `src`, `set`, `gradient`).
+ * Renders `{...}` template placeholders when present.
+ */
+export function evalStringField(
+  val: string | undefined,
+  ctx: ExprContext
+): string | undefined {
+  if (typeof val !== 'string') return undefined;
+  if (val.includes('{')) {
+    return renderTemplate(val, ctx);
+  }
+  return val;
+}
+
+/**
+ * Evaluate a boolean condition expression (such as `when.if`).
+ * Accepts either `"{expr}"` or bare `"expr"`. Returns `false` on error.
+ */
+export function evalBooleanExpr(expr: string, ctx: ExprContext): boolean {
+  if (typeof expr !== 'string') return false;
+  const trimmed = expr.trim();
+  if (!trimmed) return false;
+  const inner = unwrapSingleExpr(trimmed) ?? trimmed;
+  const res = evaluateExpr(inner, ctx, false);
+  return toBool(res);
 }
 
 /**

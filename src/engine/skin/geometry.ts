@@ -1,4 +1,5 @@
-import { AnchorType, BodyInsets, RectSpec } from './types';
+import { AnchorType, BodyInsets, ExprContext, ExprNum, RectSpec } from './types';
+import { evalOptionalNumericField } from './expression';
 
 export interface Box {
   x: number;
@@ -7,14 +8,21 @@ export interface Box {
   height: number;
 }
 
-export const DEFAULT_BODY: Required<BodyInsets> = {
+export interface NormalizedBody {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+export const DEFAULT_BODY: NormalizedBody = {
   top: 48,
   bottom: 40,
   left: 24,
   right: 24,
 };
 
-export function normalizeBody(body?: BodyInsets): Required<BodyInsets> {
+export function normalizeBody(body?: BodyInsets): NormalizedBody {
   return {
     top: typeof body?.top === 'number' && Number.isFinite(body.top) ? body.top : DEFAULT_BODY.top,
     bottom: typeof body?.bottom === 'number' && Number.isFinite(body.bottom) ? body.bottom : DEFAULT_BODY.bottom,
@@ -24,23 +32,50 @@ export function normalizeBody(body?: BodyInsets): Required<BodyInsets> {
 }
 
 /**
+ * Compute effective top inset for a page, honoring `body.firstTop` on the chapter's
+ * opening page (§3: clamped so the opening page keeps at least half the normal text height).
+ */
+export function resolveEffectiveBodyTop(
+  pageH: number,
+  body: NormalizedBody,
+  firstTop: number | undefined,
+  isFirstPage: boolean
+): number {
+  if (!isFirstPage || typeof firstTop !== 'number' || !Number.isFinite(firstTop)) {
+    return body.top;
+  }
+  const normalBodyH = Math.max(0, pageH - body.top - body.bottom);
+  const maxTop = body.top + normalBodyH / 2;
+  return Math.max(0, Math.min(firstTop, maxTop));
+}
+
+/**
  * Compute the four anchor boxes for a page of dimensions (pageW, pageH) in dp.
  */
 export function getAnchorBoxes(
   pageW: number,
   pageH: number,
-  bodyInsets?: BodyInsets
+  bodyInsets?: BodyInsets,
+  isFirstPage = false
 ): Record<AnchorType, Box> {
   const b = normalizeBody(bodyInsets);
+  const effectiveTop = resolveEffectiveBodyTop(pageH, b, bodyInsets?.firstTop, isFirstPage);
   const bodyW = Math.max(0, pageW - b.left - b.right);
-  const bodyH = Math.max(0, pageH - b.top - b.bottom);
+  const bodyH = Math.max(0, pageH - effectiveTop - b.bottom);
 
   return {
     page: { x: 0, y: 0, width: pageW, height: pageH },
-    top: { x: 0, y: 0, width: pageW, height: Math.max(0, b.top) },
-    body: { x: b.left, y: b.top, width: bodyW, height: bodyH },
+    top: { x: 0, y: 0, width: pageW, height: Math.max(0, effectiveTop) },
+    body: { x: b.left, y: effectiveTop, width: bodyW, height: bodyH },
     bottom: { x: 0, y: Math.max(0, pageH - b.bottom), width: pageW, height: Math.max(0, b.bottom) },
   };
+}
+
+function resolveRectEdge(edge: ExprNum | undefined, ctx?: ExprContext): number | undefined {
+  if (ctx) {
+    return evalOptionalNumericField(edge, ctx);
+  }
+  return typeof edge === 'number' && Number.isFinite(edge) ? edge : undefined;
 }
 
 function resolveAxis(
@@ -77,12 +112,22 @@ function resolveAxis(
 }
 
 /**
- * Resolve a layer's `rect` inside its `anchor` box (§4).
+ * Resolve a layer's `rect` inside its `anchor` box (§4, §7.1).
  */
-export function resolveRect(anchor: Box, rect?: RectSpec): Box {
+export function resolveRect(anchor: Box, rect?: RectSpec, ctx?: ExprContext): Box {
   const r = rect ?? {};
-  const horiz = resolveAxis(r.left, r.right, r.width, anchor.width);
-  const vert = resolveAxis(r.top, r.bottom, r.height, anchor.height);
+  const horiz = resolveAxis(
+    resolveRectEdge(r.left, ctx),
+    resolveRectEdge(r.right, ctx),
+    resolveRectEdge(r.width, ctx),
+    anchor.width
+  );
+  const vert = resolveAxis(
+    resolveRectEdge(r.top, ctx),
+    resolveRectEdge(r.bottom, ctx),
+    resolveRectEdge(r.height, ctx),
+    anchor.height
+  );
 
   return {
     x: anchor.x + horiz.offset,

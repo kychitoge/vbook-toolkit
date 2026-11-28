@@ -1,10 +1,13 @@
-import { WhenCondition } from './types';
+import { ExprContext, WhenCondition } from './types';
+import { evalBooleanExpr } from './expression';
 
 export interface WhenContext {
   first: boolean;
   dark: boolean;
   /** Minutes since midnight [0..1439], or null if no clock is available */
   minute: number | null;
+  /** Level 2: expression context for evaluating `when.if` */
+  exprCtx?: ExprContext;
 }
 
 export function parseTimeHHMM(str: string): number | null {
@@ -58,6 +61,11 @@ export function matchWhen(when: WhenCondition | undefined, ctx: WhenContext): bo
 
   if (typeof when.time === 'string') {
     if (!matchTimeRange(when.time, ctx.minute)) return false;
+  }
+
+  if (typeof when.if === 'string') {
+    if (!ctx.exprCtx) return false;
+    if (!evalBooleanExpr(when.if, ctx.exprCtx)) return false;
   }
 
   return true;

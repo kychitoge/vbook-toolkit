@@ -67,3 +67,7 @@ idea-*.md
 # Raw assets uploaded to Cloudflare R2
 font/
 background/
+
+# Python
+__pycache__/
+*.py[cod]

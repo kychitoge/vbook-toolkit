@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import {
   ExprContext,
+  GroupLayer,
   ImageLayer,
   SetLayer,
   ShapeLayer,
@@ -10,10 +11,27 @@ import {
   TextureLayer,
   TextureName,
 } from '../../engine/skin/types';
-import { getAnchorBoxes, resolveRect } from '../../engine/skin/geometry';
+import { Box, getAnchorBoxes, resolveRect } from '../../engine/skin/geometry';
 import { resolveColor, rgbaToCss } from '../../engine/skin/color';
 import { matchWhen } from '../../engine/skin/when';
-import { evaluateNumber, renderTemplate } from '../../engine/skin/expression';
+import {
+  evalNumericField,
+  evalOptionalNumericField,
+  evalStringField,
+  evaluateNumber,
+  renderTemplate,
+} from '../../engine/skin/expression';
+import { resolveGradient } from '../../engine/skin/gradient';
+import {
+  clampGroupRepeat,
+  consumeLayerBudget,
+  createRenderBudget,
+  GroupCounter,
+  MAX_GROUP_CHILDREN,
+  MAX_GROUP_DEPTH,
+  MAX_GROUP_DRAWN,
+  MAX_PAGE_DRAWN,
+} from '../../engine/skin/group';
 import { normalizeSafePath } from '../../engine/skin/loader';
 import { getTextureTileUrl, isLightPaper } from '../../engine/skin/textures';
 
@@ -33,6 +51,7 @@ export interface SkinPageProps {
 }
 
 const VALID_TEXTURES = new Set<TextureName>(['paper', 'do', 'linen', 'aged']);
+const SUPPORTED_RENDER_TYPES = new Set(['image', 'shape', 'set', 'text', 'texture', 'group']);
 
 function getDefaultZ(type: string): number {
   return type === 'set' || type === 'text' ? 1 : -1;
@@ -70,13 +89,18 @@ export const SkinPage: React.FC<SkinPageProps> = ({
   onPageCountMeasured,
 }) => {
   const colRef = useRef<HTMLDivElement>(null);
-  const anchors = getAnchorBoxes(width, height, pkg.skin.body);
-  const bodyBox = anchors.body;
-  const colW = Math.max(40, bodyBox.width);
+  const normalAnchors = getAnchorBoxes(width, height, pkg.skin.body, false);
+  const firstAnchors = getAnchorBoxes(width, height, pkg.skin.body, true);
+  const anchors = ctx.first ? firstAnchors : normalAnchors;
+
+  const normalBodyBox = normalAnchors.body;
+  const pageBodyBox = anchors.body;
+  const firstTopDelta = Math.max(0, firstAnchors.body.y - normalAnchors.body.y);
+  const colW = Math.max(40, normalBodyBox.width);
 
   useLayoutEffect(() => {
     const el = colRef.current;
-    if (!el || bodyBox.width <= 0 || !onPageCountMeasured) return;
+    if (!el || normalBodyBox.width <= 0 || !onPageCountMeasured) return;
 
     const measure = () => {
       const count = Math.max(1, Math.round(el.scrollWidth / colW));
@@ -93,32 +117,36 @@ export const SkinPage: React.FC<SkinPageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [width, height, bodyBox.width, bodyBox.height, colW, paragraphs, readerFontFamily, onPageCountMeasured]);
+  }, [
+    width,
+    height,
+    normalBodyBox.width,
+    normalBodyBox.height,
+    firstTopDelta,
+    colW,
+    paragraphs,
+    readerFontFamily,
+    onPageCountMeasured,
+  ]);
 
   const bgCss = rgbaToCss(resolveColor('background', tokens, 0, eink), '#f4efe4');
   const textCss = rgbaToCss(resolveColor('text', tokens, 0, eink), '#2a2420');
   const accentCss = rgbaToCss(resolveColor('accent', tokens, 0, eink), '#a0522d');
 
-  // Filter & partition layers
+  // Filter & partition top-level layers
   const rawLayers = pkg.skin.layers ?? [];
   const visibleLayers: Array<{ layer: SkinLayer; z: number; idx: number }> = [];
 
   rawLayers.forEach((raw, idx) => {
     if (!raw || typeof raw !== 'object') return;
     const type = raw.type;
-    if (
-      type !== 'image' &&
-      type !== 'shape' &&
-      type !== 'set' &&
-      type !== 'text' &&
-      type !== 'texture'
-    ) {
+    if (typeof type !== 'string' || !SUPPORTED_RENDER_TYPES.has(type)) {
       return;
     }
     if (eink && (type === 'image' || type === 'set' || type === 'texture')) {
       return;
     }
-    const opacity = typeof raw.opacity === 'number' ? raw.opacity : 1;
+    const opacity = evalNumericField(raw.opacity, ctx, 1);
     if (opacity <= 0) return;
 
     if (
@@ -126,6 +154,7 @@ export const SkinPage: React.FC<SkinPageProps> = ({
         first: ctx.first,
         dark: ctx.dark,
         minute: ctx.timeMinute,
+        exprCtx: ctx,
       })
     ) {
       return;
@@ -142,13 +171,40 @@ export const SkinPage: React.FC<SkinPageProps> = ({
     .filter((l) => l.z >= 0)
     .sort((a, b) => a.z - b.z || a.idx - b.idx);
 
-  const renderLayer = (item: { layer: SkinLayer; idx: number }) => {
-    const { layer, idx } = item;
-    const defaultAnchor = layer.type === 'texture' ? 'body' : 'page';
-    const anchorKey = layer.anchor ?? defaultAnchor;
-    const anchorBox = anchors[anchorKey] ?? anchors.page;
-    const rect = resolveRect(anchorBox, layer.rect);
-    const opacity = typeof layer.opacity === 'number' ? Math.max(0, Math.min(1, layer.opacity)) : 1;
+  const pageBudget = createRenderBudget();
+
+  const renderLayerNode = (
+    layer: SkinLayer,
+    key: string,
+    anchorBox: Box,
+    layerCtx: ExprContext,
+    groupDepth: number,
+    groupCounters: GroupCounter[]
+  ): React.ReactNode => {
+    if (!layer || typeof layer !== 'object') return null;
+    if (typeof layer.type !== 'string' || !SUPPORTED_RENDER_TYPES.has(layer.type)) return null;
+    if (eink && (layer.type === 'image' || layer.type === 'set' || layer.type === 'texture')) {
+      return null;
+    }
+
+    // For nested layers inside a group, evaluate `when` with the copy's context (`i`, `n`)
+    if (
+      groupDepth > 0 &&
+      !matchWhen(layer.when, {
+        first: layerCtx.first,
+        dark: layerCtx.dark,
+        minute: layerCtx.timeMinute,
+        exprCtx: layerCtx,
+      })
+    ) {
+      return null;
+    }
+
+    const rawOpacity = evalNumericField(layer.opacity, layerCtx, 1);
+    if (rawOpacity <= 0) return null;
+    const opacity = Math.max(0, Math.min(1, rawOpacity));
+
+    const rect = resolveRect(anchorBox, layer.rect, layerCtx);
 
     const baseStyle: React.CSSProperties = {
       position: 'absolute',
@@ -160,16 +216,100 @@ export const SkinPage: React.FC<SkinPageProps> = ({
       pointerEvents: 'none',
     };
 
+    if (layer.type === 'group') {
+      const groupLayer = layer as GroupLayer;
+      const nextDepth = groupDepth + 1;
+      if (nextDepth > MAX_GROUP_DEPTH) return null;
+
+      const rawChildren = Array.isArray(groupLayer.layers)
+        ? groupLayer.layers.slice(0, MAX_GROUP_CHILDREN)
+        : [];
+      if (rawChildren.length === 0) return null;
+
+      const repeat = clampGroupRepeat(evalNumericField(groupLayer.repeat, layerCtx, 1));
+      if (repeat <= 0) return null;
+
+      const myCounter: GroupCounter = { drawn: 0 };
+      const nextCounters = [...groupCounters, myCounter];
+      const localBox: Box = { x: 0, y: 0, width: rect.width, height: rect.height };
+      const copies: React.ReactNode[] = [];
+
+      for (let i = 0; i < repeat; i++) {
+        if (pageBudget.pageDrawn >= MAX_PAGE_DRAWN || myCounter.drawn >= MAX_GROUP_DRAWN) {
+          break;
+        }
+        const copyCtx: ExprContext = { ...layerCtx, i, n: repeat };
+        const rotate = evalNumericField(groupLayer.rotate, copyCtx, 0);
+        const scale = evalNumericField(groupLayer.scale, copyCtx, 1);
+        const tx = evalNumericField(groupLayer.translateX, copyCtx, 0);
+        const ty = evalNumericField(groupLayer.translateY, copyCtx, 0);
+
+        const transforms: string[] = [];
+        if (tx !== 0 || ty !== 0) transforms.push(`translate(${tx}px, ${ty}px)`);
+        if (rotate !== 0) transforms.push(`rotate(${rotate}deg)`);
+        if (scale !== 1) transforms.push(`scale(${scale})`);
+
+        const childNodes: React.ReactNode[] = [];
+        for (let cIdx = 0; cIdx < rawChildren.length; cIdx++) {
+          if (pageBudget.pageDrawn >= MAX_PAGE_DRAWN || myCounter.drawn >= MAX_GROUP_DRAWN) {
+            break;
+          }
+          const child = rawChildren[cIdx] as SkinLayer;
+          const node = renderLayerNode(
+            child,
+            `${key}-r${i}-c${cIdx}`,
+            localBox,
+            copyCtx,
+            nextDepth,
+            nextCounters
+          );
+          if (node !== null) {
+            childNodes.push(node);
+          }
+        }
+
+        if (childNodes.length > 0) {
+          copies.push(
+            <div
+              key={`${key}-copy-${i}`}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                transformOrigin: 'center center',
+                transform: transforms.length > 0 ? transforms.join(' ') : undefined,
+                pointerEvents: 'none',
+              }}
+            >
+              {childNodes}
+            </div>
+          );
+        }
+      }
+
+      if (copies.length === 0) return null;
+      return (
+        <div key={key} style={baseStyle}>
+          {copies}
+        </div>
+      );
+    }
+
+    // Leaf layer consumes 1 slot from page & ancestor group budgets (§6.6)
+    if (!consumeLayerBudget(pageBudget, groupCounters)) {
+      return null;
+    }
+
     if (layer.type === 'image') {
       const imgLayer = layer as ImageLayer;
-      const safePath = normalizeSafePath(imgLayer.src);
+      const rawSrc = evalStringField(imgLayer.src, layerCtx);
+      const safePath = normalizeSafePath(rawSrc);
       const url = safePath ? pkg.assets.get(safePath) : undefined;
       if (!url) return null;
       const fit = imgLayer.fit ?? 'crop';
       const objectFit = fit === 'contain' ? 'contain' : fit === 'fill' ? 'fill' : 'cover';
       return (
         <img
-          key={idx}
+          key={key}
           src={url}
           alt=""
           draggable={false}
@@ -187,12 +327,12 @@ export const SkinPage: React.FC<SkinPageProps> = ({
         resolveColor('background', tokens, 0, eink) ?? { r: 244, g: 239, b: 228, a: 1 };
       const paperCss = rgbaToCss({ ...paperRgba, a: 1 });
       const tileUrl = getTextureTileUrl(texName, isLightPaper(paperRgba));
-      const radius = typeof texLayer.radius === 'number' ? texLayer.radius : 0;
+      const radius = Math.max(0, evalNumericField(texLayer.radius, layerCtx, 0));
 
       // Note: base paper is 100% opaque; `opacity` applies only to the grain overlay (§6.5 & texture spec)
       return (
         <div
-          key={idx}
+          key={key}
           style={{
             position: 'absolute',
             left: `${rect.x}px`,
@@ -224,26 +364,33 @@ export const SkinPage: React.FC<SkinPageProps> = ({
     if (layer.type === 'shape') {
       const shapeLayer = layer as ShapeLayer;
       const kind = shapeLayer.shape ?? 'rect';
-      const strokeW = typeof shapeLayer.strokeWidth === 'number' ? shapeLayer.strokeWidth : 1;
-      const strokeCss = shapeLayer.stroke
-        ? rgbaToCss(resolveColor(shapeLayer.stroke, tokens, 0, eink))
-        : undefined;
-      const fillCss = shapeLayer.fill
-        ? rgbaToCss(resolveColor(shapeLayer.fill, tokens, 0, eink))
-        : undefined;
-      const fillEndCss = shapeLayer.fillEnd
-        ? rgbaToCss(resolveColor(shapeLayer.fillEnd, tokens, 0, eink))
-        : undefined;
+      const strokeW = Math.max(0, evalNumericField(shapeLayer.strokeWidth, layerCtx, 1));
+      const strokeToken = evalStringField(shapeLayer.stroke, layerCtx);
+      const fillToken = evalStringField(shapeLayer.fill, layerCtx);
+      const fillEndToken = evalStringField(shapeLayer.fillEnd, layerCtx);
+      const rawGradient = evalStringField(shapeLayer.gradient, layerCtx);
+
+      const strokeRgba = strokeToken ? resolveColor(strokeToken, tokens, 0, eink) : null;
+      const fillRgba = fillToken ? resolveColor(fillToken, tokens, 0, eink) : null;
+      const fillEndRgba = fillEndToken ? resolveColor(fillEndToken, tokens, 0, eink) : null;
+
+      const strokeCss = strokeRgba ? rgbaToCss(strokeRgba) : undefined;
+      const fillCss = fillRgba ? rgbaToCss(fillRgba) : undefined;
+      const fillEndCss = fillEndRgba ? rgbaToCss(fillEndRgba) : undefined;
+      const gradientCss = resolveGradient(rawGradient, tokens, eink);
+
+      // §6.2: gradient wins over fill / fillEnd (and returns null on E-ink)
       const bgStyle =
-        fillCss && fillEndCss
+        gradientCss ??
+        (fillCss && fillEndCss
           ? `linear-gradient(to bottom, ${fillCss}, ${fillEndCss})`
-          : fillCss;
+          : fillCss);
 
       if (kind === 'line') {
         if (!strokeCss) return null;
         return (
           <div
-            key={idx}
+            key={key}
             style={{
               ...baseStyle,
               top: `${rect.y + rect.height / 2 - strokeW / 2}px`,
@@ -256,14 +403,14 @@ export const SkinPage: React.FC<SkinPageProps> = ({
 
       const progressRatio =
         shapeLayer.progress !== undefined
-          ? Math.max(0, Math.min(1, evaluateNumber(shapeLayer.progress, ctx, 0)))
+          ? Math.max(0, Math.min(1, evaluateNumber(shapeLayer.progress, layerCtx, 0)))
           : 1;
 
       if (kind === 'circle') {
         const size = Math.min(rect.width, rect.height);
         return (
           <div
-            key={idx}
+            key={key}
             style={{
               ...baseStyle,
               left: `${rect.x + (rect.width - size) / 2}px`,
@@ -279,14 +426,40 @@ export const SkinPage: React.FC<SkinPageProps> = ({
         );
       }
 
-      const radius = typeof shapeLayer.radius === 'number' ? shapeLayer.radius : 0;
+      const radius = Math.max(0, evalNumericField(shapeLayer.radius, layerCtx, 0));
       const drawnWidth = rect.width * progressRatio;
       if (shapeLayer.progress !== undefined && drawnWidth <= 0) {
         return null;
       }
+
+      // §6.2: On a progress bar the gradient covers the whole box and the bar shows its share
+      if (shapeLayer.progress !== undefined && gradientCss) {
+        return (
+          <div
+            key={key}
+            style={{
+              ...baseStyle,
+              width: `${drawnWidth}px`,
+              borderRadius: radius > 0 ? `${radius}px` : undefined,
+              overflow: 'hidden',
+              border: strokeCss ? `${strokeW}px solid ${strokeCss}` : undefined,
+              boxSizing: 'border-box',
+            }}
+          >
+            <div
+              style={{
+                width: `${rect.width}px`,
+                height: `${rect.height}px`,
+                backgroundImage: gradientCss,
+              }}
+            />
+          </div>
+        );
+      }
+
       return (
         <div
-          key={idx}
+          key={key}
           style={{
             ...baseStyle,
             width: `${drawnWidth}px`,
@@ -301,21 +474,27 @@ export const SkinPage: React.FC<SkinPageProps> = ({
 
     if (layer.type === 'set') {
       const setLayer = layer as SetLayer;
-      const setDef = setLayer.set ? pkg.skin.imageSets?.[setLayer.set] : undefined;
+      const setName = evalStringField(setLayer.set, layerCtx);
+      const setDef = setName ? pkg.skin.imageSets?.[setName] : undefined;
       if (!setDef || !setDef.pattern || !setDef.count || setDef.count < 1) return null;
 
       const setCount = Math.min(128, Math.floor(setDef.count));
-      const rowCount = Math.max(1, Math.min(32, Math.floor(setLayer.count ?? 1)));
-      const gap = typeof setLayer.gap === 'number' ? setLayer.gap : 4;
-      const radius = typeof setLayer.radius === 'number' ? setLayer.radius : 2;
-      const dim = typeof setLayer.dim === 'number' ? setLayer.dim : 0.45;
-      const pickStart = Math.trunc(evaluateNumber(setLayer.pick, ctx, 0));
+      const rowCount = Math.max(
+        1,
+        Math.min(32, Math.floor(evalNumericField(setLayer.count, layerCtx, 1)))
+      );
+      const gap = evalNumericField(setLayer.gap, layerCtx, 4);
+      const radius = Math.max(0, evalNumericField(setLayer.radius, layerCtx, 2));
+      const dim = Math.max(0, Math.min(1, evalNumericField(setLayer.dim, layerCtx, 0.45)));
+      const pickStart = Math.trunc(evaluateNumber(setLayer.pick, layerCtx, 0));
       const slotW = Math.max(0, (rect.width - gap * (rowCount - 1)) / rowCount);
-      const hasHighlight = setLayer.highlight !== null && setLayer.highlight !== undefined;
+      const highlightVal = evalOptionalNumericField(setLayer.highlight, layerCtx);
+      const hasHighlight = highlightVal !== undefined;
+      const highlightSlot = hasHighlight ? Math.trunc(highlightVal) : -1;
 
       return (
         <div
-          key={idx}
+          key={key}
           style={{
             ...baseStyle,
             display: 'flex',
@@ -327,7 +506,7 @@ export const SkinPage: React.FC<SkinPageProps> = ({
             const imgIndex = (((pickStart + slotIdx) % setCount) + setCount) % setCount;
             const relPath = normalizeSafePath(formatSetPattern(setDef.pattern, imgIndex));
             const url = relPath ? pkg.assets.get(relPath) : undefined;
-            const isHighlighted = hasHighlight && setLayer.highlight === slotIdx;
+            const isHighlighted = hasHighlight && highlightSlot === slotIdx;
             const slotOpacity = !hasHighlight || isHighlighted ? 1 : dim;
 
             return (
@@ -361,21 +540,27 @@ export const SkinPage: React.FC<SkinPageProps> = ({
 
     if (layer.type === 'text') {
       const textLayer = layer as TextLayer;
-      const rendered = renderTemplate(textLayer.value ?? '', ctx);
-      const size = Math.max(4, Math.min(96, textLayer.size ?? 12));
-      const colorCss = rgbaToCss(
-        resolveColor(textLayer.color ?? 'text', tokens, 0, eink),
-        textCss
-      );
+      const rendered = renderTemplate(textLayer.value ?? '', layerCtx);
+      const size = Math.max(4, Math.min(96, evalNumericField(textLayer.size, layerCtx, 12)));
+      const colorToken = evalStringField(textLayer.color ?? 'text', layerCtx);
+      const colorCss = rgbaToCss(resolveColor(colorToken, tokens, 0, eink), textCss);
       const align = textLayer.align ?? 'start';
       const justifyContent =
         align === 'center' ? 'center' : align === 'end' ? 'flex-end' : 'flex-start';
       const textAlign = align === 'center' ? 'center' : align === 'end' ? 'right' : 'left';
-      const maxLines = Math.max(1, Math.min(8, Math.floor(textLayer.maxLines ?? 1)));
+      const maxLines = Math.max(
+        1,
+        Math.min(8, Math.floor(evalNumericField(textLayer.maxLines, layerCtx, 1)))
+      );
+      const weight = Math.max(
+        100,
+        Math.min(900, Math.round(evalNumericField(textLayer.weight, layerCtx, 400)))
+      );
+      const letterSpacing = evalOptionalNumericField(textLayer.letterSpacing, layerCtx);
 
       return (
         <div
-          key={idx}
+          key={key}
           style={{
             ...baseStyle,
             display: 'flex',
@@ -391,12 +576,9 @@ export const SkinPage: React.FC<SkinPageProps> = ({
               lineHeight: 1.25,
               color: colorCss,
               fontFamily: resolveFontCss(textLayer.font, readerFontFamily),
-              fontWeight: textLayer.weight ?? 400,
+              fontWeight: weight,
               fontStyle: textLayer.italic ? 'italic' : 'normal',
-              letterSpacing:
-                typeof textLayer.letterSpacing === 'number'
-                  ? `${textLayer.letterSpacing}px`
-                  : undefined,
+              letterSpacing: letterSpacing !== undefined ? `${letterSpacing}px` : undefined,
               textAlign,
               whiteSpace: maxLines > 1 ? 'pre-line' : 'nowrap',
               overflow: 'hidden',
@@ -415,6 +597,26 @@ export const SkinPage: React.FC<SkinPageProps> = ({
     return null;
   };
 
+  const renderTopLayer = (item: { layer: SkinLayer; idx: number }) => {
+    const defaultAnchor = item.layer.type === 'texture' ? 'body' : 'page';
+    const anchorKey = item.layer.anchor ?? defaultAnchor;
+    const anchorBox = anchors[anchorKey] ?? anchors.page;
+    return renderLayerNode(item.layer, `L${item.idx}`, anchorBox, ctx, 0, []);
+  };
+
+  const isFirstPageView = ctx.first && columnPageIndex === 0;
+  const bodyTransform = isFirstPageView
+    ? firstTopDelta > 0
+      ? `translate(0px, -${firstTopDelta}px)`
+      : undefined
+    : `translateX(-${columnPageIndex * colW}px)`;
+
+  const statusTimeText =
+    ctx.timeText ??
+    `${String(ctx.timeHour).padStart(2, '0')}:${String(ctx.timeMinute % 60).padStart(2, '0')}`;
+  const statusBattery =
+    typeof ctx.battery === 'number' && Number.isFinite(ctx.battery) ? ctx.battery : 92;
+
   return (
     <div
       style={{
@@ -427,16 +629,16 @@ export const SkinPage: React.FC<SkinPageProps> = ({
       }}
     >
       {/* 1. Under-text layers (z < 0) */}
-      {underLayers.map(renderLayer)}
+      {underLayers.map(renderTopLayer)}
 
       {/* 2. Reader text body */}
       <div
         style={{
           position: 'absolute',
-          left: `${bodyBox.x}px`,
-          top: `${bodyBox.y}px`,
-          width: `${bodyBox.width}px`,
-          height: `${bodyBox.height}px`,
+          left: `${pageBodyBox.x}px`,
+          top: `${pageBodyBox.y}px`,
+          width: `${pageBodyBox.width}px`,
+          height: `${pageBodyBox.height}px`,
           overflow: 'hidden',
           pointerEvents: 'none',
         }}
@@ -444,11 +646,11 @@ export const SkinPage: React.FC<SkinPageProps> = ({
         <div
           ref={colRef}
           style={{
-            height: `${bodyBox.height}px`,
+            height: `${normalBodyBox.height}px`,
             columnWidth: `${colW}px`,
             columnGap: '0px',
             columnFill: 'auto',
-            transform: `translateX(-${columnPageIndex * colW}px)`,
+            transform: bodyTransform,
             color: textCss,
             fontFamily: readerFontFamily,
             fontSize: '17px',
@@ -456,6 +658,9 @@ export const SkinPage: React.FC<SkinPageProps> = ({
             textAlign: 'justify',
           }}
         >
+          {firstTopDelta > 0 && paragraphs.length > 0 && (
+            <div style={{ height: `${firstTopDelta}px`, width: '100%' }} aria-hidden="true" />
+          )}
           {paragraphs.map((p, i) => (
             <p
               key={i}
@@ -471,7 +676,7 @@ export const SkinPage: React.FC<SkinPageProps> = ({
       </div>
 
       {/* 3. Over-text layers (z >= 0) */}
-      {overLayers.map(renderLayer)}
+      {overLayers.map(renderTopLayer)}
 
       {/* 4. Optional simulated 24dp status bar */}
       {showStatusBar && (
@@ -494,11 +699,8 @@ export const SkinPage: React.FC<SkinPageProps> = ({
             pointerEvents: 'none',
           }}
         >
-          <span>
-            {String(ctx.timeHour).padStart(2, '0')}:
-            {String(ctx.timeMinute % 60).padStart(2, '0')}
-          </span>
-          <span>5G · 92%</span>
+          <span>{statusTimeText}</span>
+          <span>5G · {statusBattery}%</span>
         </div>
       )}
     </div>

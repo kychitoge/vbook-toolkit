@@ -108,13 +108,15 @@ export const SkinReader: React.FC<SkinReaderProps> = ({
     return () => window.removeEventListener('resize', update);
   }, []);
 
-  // Update real clock every 30s if in live mode
+  // Update real clock immediately and every 30s if in live mode
   useEffect(() => {
     if (manualMinute !== null) return;
-    const id = window.setInterval(() => {
+    const syncNow = () => {
       const d = new Date();
       setNowMinute(d.getHours() * 60 + d.getMinutes());
-    }, 30000);
+    };
+    syncNow();
+    const id = window.setInterval(syncNow, 30000);
     return () => window.clearInterval(id);
   }, [manualMinute]);
 
@@ -215,17 +217,14 @@ export const SkinReader: React.FC<SkinReaderProps> = ({
     return { pageW: target.w, pageH: target.h, scale: Math.max(0.2, s) };
   }, [preset, stageSize, isSpread]);
 
-  const effectiveMinute = quantizeMinute15(manualMinute ?? nowMinute);
-  const tokens = useMemo(
-    () => resolveTokens(pkg.skin, { minute: effectiveMinute, dark }),
-    [pkg.skin, effectiveMinute, dark]
-  );
-
-  // Adaptive backdrop based on resolved skin background luminance
-  const isLightBackdrop = useMemo(() => {
-    const bg = resolveColor('background', tokens, 0, eink);
-    return bg ? relativeLuminance(bg) > 0.4 : true;
-  }, [tokens, eink]);
+  const rawMinute = manualMinute ?? nowMinute;
+  const effectiveMinute = quantizeMinute15(rawMinute);
+  const timeText = useMemo(() => {
+    const m = ((Math.trunc(rawMinute) % 1440) + 1440) % 1440;
+    const hh = String(Math.floor(m / 60)).padStart(2, '0');
+    const mm = String(m % 60).padStart(2, '0');
+    return `${hh}:${mm}`;
+  }, [rawMinute]);
 
   const buildCtx = useCallback(
     (pIdx0: number): ExprContext => {
@@ -251,10 +250,50 @@ export const SkinReader: React.FC<SkinReaderProps> = ({
         timeMinute: effectiveMinute,
         dayProgress: effectiveMinute / 1440,
         phase: getPhase(hour),
+        timeText,
+        battery: 92,
       };
     },
-    [pageCount, effectiveMinute, activeChapter, dark]
+    [pageCount, effectiveMinute, activeChapter, dark, timeText]
   );
+
+  const leftCtx = useMemo(() => buildCtx(pageIdx), [buildCtx, pageIdx]);
+  const rightPageIdx = pageIdx + 1;
+  const hasRightPage = isSpread && rightPageIdx < pageCount;
+  const rightCtx = useMemo(
+    () => buildCtx(hasRightPage ? rightPageIdx : pageIdx),
+    [buildCtx, hasRightPage, rightPageIdx, pageIdx]
+  );
+
+  const leftTokens = useMemo(
+    () =>
+      resolveTokens(pkg.skin, {
+        minute: effectiveMinute,
+        dark,
+        first: leftCtx.first,
+        exprCtx: leftCtx,
+      }),
+    [pkg.skin, effectiveMinute, dark, leftCtx]
+  );
+
+  const rightTokens = useMemo(
+    () =>
+      isSpread
+        ? resolveTokens(pkg.skin, {
+            minute: effectiveMinute,
+            dark,
+            first: rightCtx.first,
+            exprCtx: rightCtx,
+          })
+        : leftTokens,
+    [isSpread, pkg.skin, effectiveMinute, dark, rightCtx, leftTokens]
+  );
+
+  // Adaptive backdrop based on resolved skin background luminance
+  const isLightBackdrop = useMemo(() => {
+    const bg = resolveColor('background', leftTokens, 0, eink);
+    return bg ? relativeLuminance(bg) > 0.4 : true;
+  }, [leftTokens, eink]);
 
   const handleStageClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -285,11 +324,6 @@ export const SkinReader: React.FC<SkinReaderProps> = ({
     const file = e.dataTransfer.files?.[0];
     if (file) onReloadFile(file);
   };
-
-  const leftCtx = buildCtx(pageIdx);
-  const rightPageIdx = pageIdx + 1;
-  const hasRightPage = isSpread && rightPageIdx < pageCount;
-  const rightCtx = buildCtx(hasRightPage ? rightPageIdx : pageIdx);
 
   const frameRadius =
     preset === 'phone' || preset === 'landscape'
@@ -362,7 +396,7 @@ export const SkinReader: React.FC<SkinReaderProps> = ({
             pkg={pkg}
             width={pageW}
             height={pageH}
-            tokens={tokens}
+            tokens={leftTokens}
             ctx={leftCtx}
             eink={eink}
             showStatusBar={showStatusBar}
@@ -382,7 +416,7 @@ export const SkinReader: React.FC<SkinReaderProps> = ({
                 pkg={pkg}
                 width={pageW}
                 height={pageH}
-                tokens={tokens}
+                tokens={rightTokens}
                 ctx={rightCtx}
                 eink={eink}
                 showStatusBar={showStatusBar}

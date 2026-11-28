@@ -16,11 +16,65 @@ describe('skin loader & validator (§2, §3)', () => {
     expect(normalizeSafePath('')).toBeNull();
   });
 
-  it('validates schema, minApp and id regex', () => {
+  it('validates schema, minApp (<= 2) and id regex', () => {
     expect(validateSkinJson({ schema: 1, minApp: 1, id: 'my_skin-01' }).ok).toBe(true);
+    expect(validateSkinJson({ schema: 1, minApp: 2, id: 'lvl2_skin' }).ok).toBe(true);
     expect(validateSkinJson({ schema: 2, minApp: 1, id: 'ok' }).ok).toBe(false);
-    expect(validateSkinJson({ schema: 1, minApp: 2, id: 'ok' }).ok).toBe(false);
+    expect(validateSkinJson({ schema: 1, minApp: 3, id: 'ok' }).ok).toBe(false);
     expect(validateSkinJson({ schema: 1, minApp: 1, id: 'bad id!' }).ok).toBe(false);
+  });
+
+  it('validates group layers recursively and allows template image.src without warning', () => {
+    const res = validateSkinJson({
+      schema: 1,
+      minApp: 2,
+      id: 'group_skin',
+      layers: [
+        {
+          type: 'group',
+          repeat: 3,
+          layers: [
+            { type: 'image', src: "realm/{i == 0 ? 'a' : 'b'}.png" },
+            { type: 'shape', fill: 'gold' },
+          ],
+        },
+      ],
+    });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.warnings).toHaveLength(0);
+    }
+
+    const deep = validateSkinJson({
+      schema: 1,
+      minApp: 2,
+      id: 'deep_skin',
+      layers: [
+        {
+          type: 'group',
+          layers: [
+            {
+              type: 'group',
+              layers: [
+                {
+                  type: 'group',
+                  layers: [
+                    {
+                      type: 'group',
+                      layers: [{ type: 'group', layers: [] }],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(deep.ok).toBe(true);
+    if (deep.ok) {
+      expect(deep.warnings.some((w) => w.includes('4'))).toBe(true);
+    }
   });
 
   it('loads zip at root and inside single folder, rejects missing skin.json', async () => {

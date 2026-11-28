@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { SkinPackage } from '../engine/skin/types';
 import { loadSkinFile, revokeSkinPackage, validateSkinJson } from '../engine/skin/loader';
+import { auditSkin } from '../engine/skin/audit';
 import { SAMPLE_TEMPLATE_SKIN } from '../config/skinPreviewSample';
 import { SkinDropzone } from '../components/skin-preview/SkinDropzone';
+import { AiSkinKitAccordion } from '../components/skin-preview/AiSkinKitAccordion';
 import { SkinReader } from '../components/skin-preview/SkinReader';
 import { Eye, X } from 'lucide-react';
 
@@ -54,8 +56,12 @@ export const SkinPreviewPage: React.FC = () => {
       return;
     }
 
+    const auditWarnings = auditSkin(result.pkg.skin, {
+      isZip: file.name.toLowerCase().endsWith('.zip'),
+      hasPreviewAsset: Boolean(result.pkg.previewUrl),
+    });
     setPkg(result.pkg);
-    setWarnings(result.warnings);
+    setWarnings([...result.warnings, ...auditWarnings]);
     setIsReaderOpen(true);
   };
 
@@ -68,6 +74,7 @@ export const SkinPreviewPage: React.FC = () => {
       setErrors(res.errors);
       return;
     }
+    const auditWarnings = auditSkin(res.skin, { isZip: false });
     setPkg({
       skin: res.skin,
       assets: new Map(),
@@ -75,7 +82,7 @@ export const SkinPreviewPage: React.FC = () => {
       zipSizeBytes: 0,
       unpackedSizeBytes: 0,
     });
-    setWarnings(res.warnings);
+    setWarnings([...res.warnings, ...auditWarnings]);
     setIsReaderOpen(true);
   };
 
@@ -113,6 +120,9 @@ export const SkinPreviewPage: React.FC = () => {
         errors={errors}
         warnings={warnings}
       />
+
+      {/* AI Skin Kit Accordion */}
+      <AiSkinKitAccordion />
 
       {/* Flat metadata strip when a skin is loaded and overlay is closed */}
       {pkg && !isReaderOpen && (

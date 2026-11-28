@@ -1,4 +1,4 @@
-import { SkinJson } from './types';
+import { ExprContext, SkinJson } from './types';
 import { matchWhen, parseTimeHHMM } from './when';
 
 export interface RGBA {
@@ -200,7 +200,7 @@ export function quantizeMinute15(minute: number): number {
  */
 export function resolveTokens(
   skin: SkinJson,
-  opts: { minute: number | null; dark: boolean }
+  opts: { minute: number | null; dark: boolean; first?: boolean; exprCtx?: ExprContext }
 ): Record<string, string> {
   const base: Record<string, string> = {
     ...DEFAULT_TOKENS,
@@ -266,7 +266,14 @@ export function resolveTokens(
   // 2. Palettes in order
   const palettes = skin.palettes ?? [];
   for (const p of palettes) {
-    if (matchWhen(p.when, { first: false, dark: opts.dark, minute: opts.minute })) {
+    if (
+      matchWhen(p.when, {
+        first: opts.first ?? false,
+        dark: opts.dark,
+        minute: opts.minute,
+        exprCtx: opts.exprCtx,
+      })
+    ) {
       Object.assign(base, p.tokens ?? {});
     }
   }
